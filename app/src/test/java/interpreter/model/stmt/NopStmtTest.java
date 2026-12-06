@@ -11,9 +11,9 @@ class NopStmtTest {
     @Test
     void doesNotChangeTheState() throws MyException {
         PrgState state = TestSupport.emptyState();
-        PrgState result = new NopStmt().execute(state);
+        var result = new NopStmt().execute(state);
 
-        assertSame(state, result);
+        assertTrue(result.isEmpty());
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(0, state.getOut().size());
         assertEquals("{}", state.getSymTable().toString());

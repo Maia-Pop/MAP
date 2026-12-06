@@ -2,13 +2,14 @@ package interpreter.model.stmt;
 
 import interpreter.model.PrgState;
 
-// pushes the second statement, then the first, so the first ends up on top and runs next
+import java.util.Optional;
+
 public record CompStmt(IStmt first, IStmt second) implements IStmt {   // S1
     @Override
-    public PrgState execute(PrgState state) {
+    public Optional<PrgState> execute(PrgState state) {
         state.getExeStack().push(second);
         state.getExeStack().push(first);
-        return state;
+        return Optional.empty();
     }
 
     @Override

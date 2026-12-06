@@ -5,6 +5,8 @@ import interpreter.exceptions.MyException;
 import interpreter.model.PrgState;
 import org.junit.jupiter.api.Test;
 
+import java.util.Optional;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class CompStmtTest {
@@ -23,8 +25,8 @@ class CompStmtTest {
     // a statement different from NopStmt, so that assertSame can tell them apart
     private record PrintStmtForTest() implements IStmt {
         @Override
-        public PrgState execute(PrgState state) {
-            return state;
+        public Optional<PrgState> execute(PrgState state) {
+            return Optional.empty();
         }
     }
 }
