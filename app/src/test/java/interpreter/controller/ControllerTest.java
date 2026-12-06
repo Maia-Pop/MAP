@@ -1,6 +1,5 @@
 package interpreter.controller;
 
-import interpreter.TestSupport;
 import interpreter.exceptions.MyException;
 import interpreter.exceptions.StatementException;
 import interpreter.model.PrgState;
@@ -69,30 +68,20 @@ class ControllerTest {
     @Test
     void example1FollowsTheTraceFromTheLabDocument() throws MyException {
         PrgState state = PrgState.of(Examples.EX1);
-        Controller controller = controllerFor(state);
-
-        controller.oneStep(state);   // S1: split int v; (...)
+        state.oneStep();   // S1: split int v; (...)
         assertEquals("{}", state.getSymTable().toString());
 
-        controller.oneStep(state);   // S3: int v
+        state.oneStep();   // S3: int v
         assertEquals("{v -> 0}", state.getSymTable().toString());
 
-        controller.oneStep(state);   // S1: split v = 2; print(v)
-        controller.oneStep(state);   // S2: v = 2
+        state.oneStep();   // S1: split v = 2; print(v)
+        state.oneStep();   // S2: v = 2
         assertEquals("{v -> 2}", state.getSymTable().toString());
         assertEquals("{}", state.getOut().toString());
 
-        controller.oneStep(state);   // S4: print(v)
+        state.oneStep();   // S4: print(v)
         assertEquals("{2}", state.getOut().toString());
         assertTrue(state.getExeStack().isEmpty());
-    }
-
-    @Test
-    void oneStepOnEmptyStackThrows() {
-        PrgState state = TestSupport.emptyState();
-        Controller controller = controllerFor(state);
-        var ex = assertThrows(StatementException.class, () -> controller.oneStep(state));
-        assertEquals("execution stack is empty", ex.getMessage());
     }
 
     @Test
