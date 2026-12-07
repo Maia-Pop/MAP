@@ -5,7 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
-// dict
+
 class MyDictionaryTest {
     private IDictionary<String, Integer> dict;
 
@@ -66,5 +66,24 @@ class MyDictionaryTest {
         dict.put("a", 5);
         assertEquals(1, dict.toMap().size());
         assertEquals(5, dict.toMap().get("a"));
+    }
+
+    @Test
+    void copyHasTheSameEntries() throws ADTException {
+        dict.put("a", 5);
+        dict.put("b", 6);
+        IDictionary<String, Integer> copy = dict.copy();
+        assertEquals(5, copy.lookup("a"));
+        assertEquals(6, copy.lookup("b"));
+    }
+
+    @Test
+    void aChangeInTheCopyIsNotSeenByTheOriginal() throws ADTException {
+        dict.put("a", 5);
+        IDictionary<String, Integer> copy = dict.copy();
+        copy.update("a", 99);
+        copy.put("c", 1);
+        assertEquals(5, dict.lookup("a"));
+        assertFalse(dict.isDefined("c"));
     }
 }

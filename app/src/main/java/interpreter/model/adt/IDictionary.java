@@ -16,4 +16,6 @@ public interface IDictionary<K, V> {
     void remove(K key) throws ADTException;
 
     Map<K, V> toMap();   // a read-only copy
+
+    IDictionary<K, V> copy();   // a new dictionary with the same entries
 }
