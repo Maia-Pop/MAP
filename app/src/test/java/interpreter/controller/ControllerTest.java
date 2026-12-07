@@ -1,14 +1,18 @@
 package interpreter.controller;
 
+import interpreter.TestSupport;
 import interpreter.exceptions.MyException;
 import interpreter.exceptions.StatementException;
 import interpreter.model.PrgState;
 import interpreter.model.exp.ValueExp;
 import interpreter.model.stmt.AssignStmt;
 import interpreter.model.stmt.CompStmt;
+import interpreter.model.stmt.ForkStmt;
 import interpreter.model.stmt.IStmt;
 import interpreter.model.stmt.NewStmt;
+import interpreter.model.stmt.NopStmt;
 import interpreter.model.stmt.VarDeclStmt;
+import interpreter.model.stmt.WriteHeapStmt;
 import interpreter.model.type.IntType;
 import interpreter.model.type.RefType;
 import interpreter.model.value.IntValue;
@@ -20,6 +24,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,14 +39,14 @@ class ControllerTest {
         return new Controller(repo, false);   // display off
     }
 
-    private PrgState run(IStmt program) throws MyException {
+    private PrgState run(IStmt program) throws Exception {
         PrgState state = PrgState.of(program);
         controllerFor(state).allStep();
         return state;
     }
 
     @Test
-    void example1PrintsTwo() throws MyException {
+    void example1PrintsTwo() throws Exception {
         PrgState state = run(Examples.EX1);
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(1, state.getOut().size());
@@ -48,7 +55,7 @@ class ControllerTest {
     }
 
     @Test
-    void example2PrintsEighteen() throws MyException {
+    void example2PrintsEighteen() throws Exception {
         PrgState state = run(Examples.EX2);
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(1, state.getOut().size());
@@ -58,7 +65,7 @@ class ControllerTest {
     }
 
     @Test
-    void example3PrintsTwo() throws MyException {
+    void example3PrintsTwo() throws Exception {
         PrgState state = run(Examples.EX3);
         assertTrue(state.getExeStack().isEmpty());
         assertEquals(1, state.getOut().size());
@@ -66,7 +73,7 @@ class ControllerTest {
     }
 
     @Test
-    void example1FollowsTheTraceFromTheLabDocument() throws MyException {
+    void example1FollowsTheTraceFromTheLabDocument() throws Exception {
         PrgState state = PrgState.of(Examples.EX1);
         state.oneStep();   // S1: split int v; (...)
         assertEquals("{}", state.getSymTable().toString());
@@ -101,18 +108,20 @@ class ControllerTest {
     }
 
     @Test
-    void logFileHoldsTheInitialStateAndTwoStatesForEveryStep() throws Exception {
-        run(Examples.EX1);   // 5 steps: before and after the garbage collection
+    void logFileHoldsTheStateBeforeAndAfterEveryStep() throws Exception {
+        run(Examples.EX1);   // 5 steps
         String log = Files.readString(dir.resolve("log.txt"));
-        assertEquals(11, log.split("ExeStack:", -1).length - 1);
+        assertEquals(10, log.split("ExeStack:", -1).length - 1);
     }
 
     @Test
-    void theGarbageCollectorRemovesTheLocationsThatNobodyReaches() throws MyException {
-        // Ref int v; new(v, 20); new(v, 30): location 1 is lost when v points to location 2
+    void theGarbageCollectorRemovesTheLocationsThatNobodyReaches() throws Exception {
+        // Ref int v; new(v, 20); new(v, 30); nop: location 1 is lost when v points to location 2;
+        // the collector runs before every round, so a statement has to follow the second new
         PrgState state = run(new CompStmt(new VarDeclStmt("v", new RefType(new IntType())),
                 new CompStmt(new NewStmt("v", new ValueExp(new IntValue(20))),
-                        new NewStmt("v", new ValueExp(new IntValue(30))))));
+                        new CompStmt(new NewStmt("v", new ValueExp(new IntValue(30))),
+                                new NopStmt()))));
         assertEquals(1, state.getHeap().getContent().size());
         assertFalse(state.getHeap().isDefined(1));
         assertEquals(new IntValue(30), state.getHeap().get(2));
@@ -145,14 +154,14 @@ class ControllerTest {
     }
 
     @Test
-    void example5PrintsFive() throws MyException {
+    void example5PrintsFive() throws Exception {
         PrgState state = run(Examples.EX5);
         assertEquals(1, state.getOut().size());
         assertEquals(new IntValue(5), state.getOut().get(0));
     }
 
     @Test
-    void example6PrintsTheTwoReferencesAndLeavesTwoLocationsOnTheHeap() throws MyException {
+    void example6PrintsTheTwoReferencesAndLeavesTwoLocationsOnTheHeap() throws Exception {
         PrgState state = run(Examples.EX6);
         assertEquals(new RefValue(1, new IntType()), state.getSymTable().lookup("v"));
         assertEquals(new RefValue(2, new RefType(new IntType())), state.getSymTable().lookup("a"));
@@ -161,28 +170,90 @@ class ControllerTest {
     }
 
     @Test
-    void example7Prints20And25() throws MyException {
+    void example7Prints20And25() throws Exception {
         PrgState state = run(Examples.EX7);
         assertEquals("{20, 25}", state.getOut().toString());
         assertEquals("{1 -> 20, 2 -> (1, int)}", state.getHeap().toString());
     }
 
     @Test
-    void example8Prints20And35AndWritesTheHeap() throws MyException {
+    void example8Prints20And35AndWritesTheHeap() throws Exception {
         PrgState state = run(Examples.EX8);
         assertEquals("{20, 35}", state.getOut().toString());
         assertEquals("{1 -> 30}", state.getHeap().toString());
     }
 
     @Test
-    void example9Prints20BecauseTheCollectorIsSafe() throws MyException {
+    void example9Prints20BecauseTheCollectorIsSafe() throws Exception {
         PrgState state = run(Examples.EX9);
         assertEquals("{20}", state.getOut().toString());
     }
 
     @Test
-    void example10CountsDownFromFourToZero() throws MyException {
+    void example10CountsDownFromFourToZero() throws Exception {
         PrgState state = run(Examples.EX10);
         assertEquals("{4, 3, 2, 1, 0}", state.getOut().toString());
+    }
+
+    private static ValueExp num(int n) {
+        return new ValueExp(new IntValue(n));
+    }
+
+    @Test
+    void removeCompletedPrgKeepsOnlyTheRunningStates() {
+        PrgState running = PrgState.of(new NopStmt());
+        PrgState completed = TestSupport.emptyState();
+        Controller controller = controllerFor(running);
+
+        List<PrgState> result = controller.removeCompletedPrg(List.of(running, completed));
+
+        assertEquals(1, result.size());
+        assertSame(running, result.getFirst());
+        result.add(completed);   // the result is a mutable list
+    }
+
+    @Test
+    void aLocationReachableOnlyFromTheSymTableOfAChildThreadIsKept() {
+        PrgState parent = TestSupport.emptyState();
+        PrgState child = new ForkStmt(new NopStmt()).execute(parent).orElseThrow();   // shares the heap
+        parent.getHeap().allocate(new IntValue(10));   // 1: used by the parent
+        parent.getHeap().allocate(new IntValue(20));   // 2: used only by the child
+        parent.getHeap().allocate(new IntValue(30));   // 3: garbage
+        parent.getSymTable().put("p", new RefValue(1, new IntType()));
+        child.getSymTable().put("c", new RefValue(2, new IntType()));
+
+        controllerFor(parent).collectGarbage(List.of(parent, child));
+
+        assertTrue(parent.getHeap().isDefined(1));
+        assertTrue(parent.getHeap().isDefined(2));
+        assertFalse(parent.getHeap().isDefined(3));
+    }
+
+    @Test
+    void aForkedThreadRunsToTheEndAndSharesTheHeap() throws Exception {
+        // Ref int a; new(a, 1); fork(wH(a, 2)); nop
+        PrgState state = run(new CompStmt(new VarDeclStmt("a", new RefType(new IntType())),
+                new CompStmt(new NewStmt("a", num(1)),
+                        new CompStmt(new ForkStmt(new WriteHeapStmt("a", num(2))),
+                                new NopStmt()))));
+        assertEquals(new IntValue(2), state.getHeap().get(1));
+    }
+
+    @Test
+    void anErrorInAChildThreadStopsTheExecutionWithAnInterpreterException() {
+        // fork(x = 1): x is never declared, so the child fails in a worker thread
+        IStmt program = new ForkStmt(new AssignStmt("x", num(1)));
+        assertThrows(StatementException.class, () -> run(program));
+    }
+
+    @Test
+    void theLogContainsTheStatesOfAllTheThreads() throws Exception {
+        run(new CompStmt(new ForkStmt(new NopStmt()), new NopStmt()));
+        String log = Files.readString(dir.resolve("log.txt"));
+
+        Set<String> ids = log.lines()
+                .filter(line -> line.startsWith("Id: "))
+                .collect(Collectors.toSet());
+        assertEquals(2, ids.size());   // the main thread and the child
     }
 }
