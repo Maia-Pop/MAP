@@ -256,4 +256,19 @@ class ControllerTest {
                 .collect(Collectors.toSet());
         assertEquals(2, ids.size());   // the main thread and the child
     }
+
+    @Test
+    void example11GivesTheResultOfTheLabDocument() throws Exception {
+        PrgState main = PrgState.of(Examples.EX11);
+        var repo = new Repository(main, dir.resolve("log.txt").toString());
+        new Controller(repo, false).allStep();
+
+        assertTrue(repo.getPrgList().stream().noneMatch(PrgState::isNotCompleted));
+        assertEquals(new IntValue(10), main.getSymTable().lookup("v"));       // the child's v is separate
+        assertEquals(new RefValue(1, new IntType()), main.getSymTable().lookup("a"));
+        assertEquals("{1 -> 30}", main.getHeap().toString());
+        // the order of the printed values may vary between runs: compare them sorted
+        assertEquals(List.of("10", "30", "30", "32"),
+                main.getOut().toList().stream().map(Object::toString).sorted().toList());
+    }
 }
