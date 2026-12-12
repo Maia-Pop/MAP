@@ -1,6 +1,9 @@
 package interpreter.model.stmt;
 
+import interpreter.exceptions.MyException;
 import interpreter.model.PrgState;
+import interpreter.model.adt.IDictionary;
+import interpreter.model.type.IType;
 
 import java.util.Optional;
 
@@ -10,6 +13,13 @@ public record CompStmt(IStmt first, IStmt second) implements IStmt {   // S1
         state.getExeStack().push(second);
         state.getExeStack().push(first);
         return Optional.empty();
+    }
+
+    @Override
+    public IDictionary<String, IType> typecheck(IDictionary<String, IType> typeEnv) throws MyException {
+        // the environment left by the first statement (it may contain new declarations)
+        // is the starting point for checking the second statement
+        return second.typecheck(first.typecheck(typeEnv));
     }
 
     @Override
