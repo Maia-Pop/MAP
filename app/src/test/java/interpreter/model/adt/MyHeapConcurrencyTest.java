@@ -11,6 +11,8 @@ import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+// gets the accessible addresses to work with threads
+
 class MyHeapConcurrencyTest {
     @Test
     void concurrentAllocationsGetDistinctAddresses() {

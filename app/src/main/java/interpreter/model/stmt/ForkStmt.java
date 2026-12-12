@@ -14,7 +14,7 @@ public record ForkStmt(IStmt stmt) implements IStmt {   // S14
                 state.getFileTable(),         // shared
                 state.getHeap(),              // shared
                 stmt);                        // the program of the child
-        return Optional.of(child);
+        return Optional.of(child);            // return thread
     }
 
     @Override

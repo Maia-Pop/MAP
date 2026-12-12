@@ -5,6 +5,8 @@ import interpreter.exceptions.ADTException;
 import java.util.HashMap;
 import java.util.Map;
 
+// synchronized to work with threads
+
 public class MyDictionary<K, V> implements IDictionary<K, V> {
     private final Map<K, V> map = new HashMap<>();
 

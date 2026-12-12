@@ -11,6 +11,8 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.List;
 
+// changed to work with threads
+
 public class Repository implements IRepository {
     private List<PrgState> states = new ArrayList<>();
     private final String logFilePath;

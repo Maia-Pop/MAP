@@ -64,7 +64,7 @@ public class Controller {
     public void allStep() throws MyException, InterruptedException {
         executor = Executors.newFixedThreadPool(2);
         try {
-            List<PrgState> prgList = removeCompletedPrg(repo.getPrgList());
+            List<PrgState> prgList = removeCompletedPrg(repo.getPrgList()); // threads not done
             prgList.forEach(this::display);   // the initial state
             while (!prgList.isEmpty()) {
                 collectGarbage(prgList);
